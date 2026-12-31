@@ -1,0 +1,25 @@
+# Turns a build that was sent to a "send-N" branch into a release that the launcher can download.
+name: Release a build
+on:
+  push:
+    branches: ['send-*']
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.ref_name }}
+    steps:
+      - name: Get the build
+        run: |
+          git init -q work
+          cd work
+          git -c "http.extraheader=AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)" fetch -q --depth 1 "https://github.com/$GH_REPO.git" "refs/heads/$BRANCH"
+          git checkout -q FETCH_HEAD
+      - name: Release it
+        run: cd work && bash release.sh
